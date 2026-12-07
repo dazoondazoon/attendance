@@ -3770,11 +3770,7 @@
                     rb.disabled = true; cb.disabled = true;
                     try {
                         const res = await withTimeout(
-                            fetch(GAS_API_URL, {
-                                method: "POST",
-                                headers: { "Content-Type": "text/plain" },
-                                body: JSON.stringify({ apiKey: API_KEY, action: "reportFeePaid", userId: currentUser.userId, cancel: cancel })
-                            }),
+                            fetch(`${GAS_API_URL}?key=${API_KEY}&action=reportFeePaid&userId=${encodeURIComponent(currentUser.userId)}&cancel=${cancel ? 1 : 0}`),
                             15000,
                             "サーバーへの送信がタイムアウトしました。電波環境をお確かめのうえ再試行してください。"
                         );
