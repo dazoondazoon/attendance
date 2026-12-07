@@ -1660,7 +1660,7 @@
                         <div class="other-card-title">💰 部費・会計情報</div>
                     </div>
                     <p style="font-size:0.84rem; color:var(--text-sub); margin-bottom:12px; line-height:1.4;">
-                        月別部費やイベント費用の請求内訳、回収・お支払い状況を確認できます。
+                        月別部費やその他費用の請求内訳を確認し、お支払い後は「支払いました」を報告できます。
                     </p>
                     <button type="button" class="fee-load-btn" id="btn-load-fee">
                         <span>💰 部費・請求内訳を確認する</span>
@@ -3761,6 +3761,37 @@
                     });
                 }
 
+                // 6.5 支払い報告／取り消し
+                const sendFeeReport = async (cancel) => {
+                    const rb = document.getElementById("btn-report-paid");
+                    const cb = document.getElementById("btn-cancel-report");
+                    const msg = cancel ? "支払い報告を取り消しますか？" : "お振込みは完了しましたか？\n幹部に「支払いました」と報告します。";
+                    if (!confirm(msg)) return;
+                    rb.disabled = true; cb.disabled = true;
+                    try {
+                        const res = await withTimeout(
+                            fetch(GAS_API_URL, {
+                                method: "POST",
+                                headers: { "Content-Type": "text/plain" },
+                                body: JSON.stringify({ apiKey: API_KEY, action: "reportFeePaid", userId: currentUser.userId, cancel: cancel })
+                            }),
+                            15000,
+                            "サーバーへの送信がタイムアウトしました。電波環境をお確かめのうえ再試行してください。"
+                        );
+                        const r = await res.json();
+                        if (!r.success) throw new Error(r.message || "報告に失敗しました");
+                        cachedFeeData = Object.assign({}, cachedFeeData, { isPaid: !!r.isPaid, reportedAt: r.reportedAt || "" });
+                        renderFeeModalContent(cachedFeeData);
+                        showToast(cancel ? "報告を取り消しました" : "支払いを報告しました！");
+                    } catch (err) {
+                        alert("報告エラー: " + err.message);
+                    } finally {
+                        rb.disabled = false; cb.disabled = false;
+                    }
+                };
+                document.getElementById("btn-report-paid").addEventListener("click", () => sendFeeReport(false));
+                document.getElementById("btn-cancel-report").addEventListener("click", () => sendFeeReport(true));
+
                 // 7. 最新部費情報の再取得ボタン
                 const refreshBtn = document.getElementById("btn-refresh-fee");
                 if (refreshBtn) {
@@ -3793,6 +3824,17 @@
             }
         }
 
+        // 金額表示：数字のみなら ¥ とカンマ整形、文章を含む場合はスプシの内容をそのまま表示
+        function formatFeeCell(text) {
+            const t = String(text == null ? "" : text).trim();
+            const num = t.replace(/[¥￥,\s]/g, "");
+            if (num !== "" && /^-?\d+(\.\d+)?$/.test(num)) {
+                const n = Number(num);
+                return n < 0 ? `-¥${Math.abs(n).toLocaleString()}` : `¥${n.toLocaleString()}`;
+            }
+            return t;
+        }
+
         // モーダル内へデータを描画
         function renderFeeModalContent(data) {
             const userNameEl = document.getElementById("fee-modal-user-name");
@@ -3800,27 +3842,51 @@
                 userNameEl.textContent = `${data.memberName || (currentUserProfile && currentUserProfile.name) || ''} さんの部費明細`;
             }
 
+            const badge = document.getElementById("fee-modal-status-badge");
+            const reportCard = document.getElementById("fee-report-card");
+
             if (!data.found) {
                 document.getElementById("fee-modal-total-amount").textContent = "---";
-                const badge = document.getElementById("fee-modal-status-badge");
                 badge.className = "fee-status-badge fee-status-unpaid";
                 badge.textContent = "未登録";
+                if (reportCard) reportCard.style.display = "none";
                 document.getElementById("fee-modal-monthly-tbody").innerHTML = `<tr><td colspan="2" style="text-align:center; color:#888;">${escapeHtml(data.message)}</td></tr>`;
-                document.getElementById("fee-modal-event-tbody").innerHTML = `<tr><td colspan="3" style="text-align:center; color:#888;">データなし</td></tr>`;
+                document.getElementById("fee-modal-event-tbody").innerHTML = `<tr><td colspan="2" style="text-align:center; color:#888;">データなし</td></tr>`;
                 return;
             }
+            if (reportCard) reportCard.style.display = "";
 
-            // 請求合計額
             document.getElementById("fee-modal-total-amount").textContent = `¥${Number(data.totalAmount || 0).toLocaleString()}`;
 
-            // ステータスバッジ
-            const badge = document.getElementById("fee-modal-status-badge");
+            // ステータス（未払い → 報告済み・確認待ち → 支払い完了）と報告エリア
+            const reportText = document.getElementById("fee-report-text");
+            const reportBtn = document.getElementById("btn-report-paid");
+            const cancelBtn = document.getElementById("btn-cancel-report");
+            reportCard.classList.remove("is-reported", "is-paid");
+
             if (data.isPaid) {
                 badge.className = "fee-status-badge fee-status-paid";
-                badge.textContent = "✔ 支払い済み";
+                badge.textContent = "✔ 支払い完了";
+                reportCard.classList.add("is-paid");
+                reportText.textContent = "幹部が入金を確認しました。ありがとうございました！";
+                reportBtn.classList.add("hidden");
+                cancelBtn.classList.add("hidden");
+                reportCard.querySelector(".fee-report-note").style.display = "none";
+            } else if (data.reportedAt) {
+                badge.className = "fee-status-badge fee-status-reported";
+                badge.textContent = "報告済み（確認待ち）";
+                reportCard.classList.add("is-reported");
+                reportText.textContent = `${data.reportedAt} に支払い報告を受け付けました。幹部の確認をお待ちください。`;
+                reportBtn.classList.add("hidden");
+                cancelBtn.classList.remove("hidden");
+                reportCard.querySelector(".fee-report-note").style.display = "";
             } else {
                 badge.className = "fee-status-badge fee-status-unpaid";
-                badge.textContent = "未払い（要お振込）";
+                badge.textContent = "未払い";
+                reportText.textContent = "お振込みが済んだら、下のボタンで幹部に知らせてください。";
+                reportBtn.classList.remove("hidden");
+                cancelBtn.classList.add("hidden");
+                reportCard.querySelector(".fee-report-note").style.display = "";
             }
 
             // 月別部費テーブル
@@ -3831,28 +3897,24 @@
                 monthlyTbody.innerHTML = data.monthlyFees.map(m => `
                     <tr>
                         <td><b>${escapeHtml(m.month)}</b></td>
-                        <td style="text-align:right; font-weight:bold;">¥${Number(m.amount).toLocaleString()}</td>
+                        <td style="text-align:right; font-weight:bold;">${escapeHtml(formatFeeCell(m.amount))}</td>
                     </tr>
                 `).join('');
             }
 
-            // イベント等費用テーブル
+            // その他（金額はスプシのセル内容をそのまま表示。文章も可）
             const eventTbody = document.getElementById("fee-modal-event-tbody");
-            if (!data.eventFees || data.eventFees.length === 0) {
-                eventTbody.innerHTML = `<tr><td colspan="3" style="text-align:center; color:#888;">追加費用はありません</td></tr>`;
+            const others = data.otherFees || data.eventFees || [];
+            if (others.length === 0) {
+                eventTbody.innerHTML = `<tr><td colspan="2" style="text-align:center; color:#888;">追加費用はありません</td></tr>`;
             } else {
-                eventTbody.innerHTML = data.eventFees.map(item => {
-                    const isDiscount = Number(item.amount) < 0;
-                    const amountText = isDiscount ? `-¥${Math.abs(Number(item.amount)).toLocaleString()}` : `¥${Number(item.amount).toLocaleString()}`;
-                    const amountColor = isDiscount ? "color:#059669; font-weight:bold;" : "font-weight:bold;";
+                eventTbody.innerHTML = others.map(item => {
+                    const isDiscount = Number(item.value) < 0;
+                    const color = isDiscount ? "color:#059669;" : "";
                     return `
                         <tr>
-                            <td>
-                                <div><b>${escapeHtml(item.name)}</b></div>
-                                ${item.unitPrice ? `<div style="font-size:0.7rem; color:#888;">単価: ¥${Number(item.unitPrice).toLocaleString()}</div>` : ''}
-                            </td>
-                            <td style="text-align:center;">${item.count ? `${item.count}回/個` : '1'}</td>
-                            <td style="text-align:right; ${amountColor}">${amountText}</td>
+                            <td><b>${escapeHtml(item.name)}</b></td>
+                            <td style="text-align:right; font-weight:bold; white-space:pre-wrap; ${color}">${escapeHtml(formatFeeCell(item.amount))}</td>
                         </tr>
                     `;
                 }).join('');

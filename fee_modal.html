@@ -26,6 +26,14 @@
             </div>
         </div>
 
+        <!-- 支払い報告（自己申告）エリア -->
+        <div class="fee-report-card" id="fee-report-card">
+            <div class="fee-report-text" id="fee-report-text"></div>
+            <button type="button" id="btn-report-paid" class="btn-report-paid">✅ 支払いました（報告する）</button>
+            <button type="button" id="btn-cancel-report" class="btn-cancel-report hidden">報告を取り消す</button>
+            <div class="fee-report-note">※ 報告のみでは「支払い完了」になりません。幹部が入金を確認すると完了表示に変わります。</div>
+        </div>
+
         <!-- 月別部費内訳 -->
         <div class="fee-section-title">📅 月別部費</div>
         <table class="fee-table">
@@ -35,22 +43,16 @@
             <tbody id="fee-modal-monthly-tbody"></tbody>
         </table>
 
-        <!-- イベント・遠征等費用内訳 -->
-        <div class="fee-section-title">🏸 イベント・合宿・備品代</div>
+        <!-- その他（イベント・合宿・備品など） -->
+        <div class="fee-section-title">🏸 その他</div>
         <table class="fee-table">
             <thead>
-                <tr><th>項目名</th><th style="text-align:center;">数量/回数</th><th style="text-align:right;">小計</th></tr>
+                <tr><th>項目名</th><th style="text-align:right;">金額</th></tr>
             </thead>
             <tbody id="fee-modal-event-tbody"></tbody>
         </table>
 
-        <!-- 部費ルール・注意事項 -->
-        <div class="fee-rule-card">
-            <div style="font-weight:bold; margin-bottom:4px; color:#1e293b;">📌 部費の算定ルール</div>
-            <div>練習参加回数は、ひと月あたり <b>0回→0円</b>、<b>1回→1,000円</b>、<b>2回→2,000円</b>、<b>3回以上→2,500円</b> となっています。</div>
-            <div style="margin-top:2px;">※1年生は <b>4〜7月</b> までの練習参加回数による部費は <b>0円</b> です。</div>
-            <div style="margin-top:6px; color:#059669; font-weight:bold;">間違っている部分や疑問点などがあったら松下までご連絡ください！お願いいたします🙇‍♂️</div>
-        </div>
+        <div class="fee-contact-note">間違っている部分や疑問点などがあったら松下までご連絡ください！お願いいたします🙇‍♂️</div>
 
         <!-- 振込先口座案内 -->
         <div class="bank-info-box">
@@ -266,15 +268,74 @@
         border-bottom: none;
     }
 
-    .fee-rule-card {
+    .fee-status-reported {
+        background: #2563eb;
+        color: #ffffff;
+        box-shadow: 0 2px 6px rgba(37, 99, 235, 0.3);
+    }
+
+    .fee-report-card {
         background: #f8fafc;
         border: 1px solid #e2e8f0;
         border-radius: 12px;
         padding: 12px 14px;
-        font-size: 0.78rem;
-        color: #475569;
-        line-height: 1.55;
         margin-bottom: 14px;
+        text-align: center;
+    }
+
+    .fee-report-card.is-reported { background: #eff6ff; border-color: #bfdbfe; }
+    .fee-report-card.is-paid { background: #f0fdf4; border-color: #bbf7d0; }
+
+    .fee-report-text {
+        font-size: 0.82rem;
+        color: #334155;
+        line-height: 1.5;
+        margin-bottom: 8px;
+        font-weight: 700;
+    }
+
+    .fee-report-note {
+        font-size: 0.7rem;
+        color: #64748b;
+        line-height: 1.45;
+        margin-top: 8px;
+    }
+
+    .btn-report-paid {
+        width: 100%;
+        background: #06c755;
+        color: #fff;
+        border: none;
+        padding: 12px;
+        border-radius: 10px;
+        font-size: 0.92rem;
+        font-weight: 800;
+        cursor: pointer;
+        transition: all 0.2s;
+        box-shadow: 0 2px 8px rgba(6, 199, 85, 0.3);
+    }
+
+    .btn-report-paid:active { transform: scale(0.98); }
+    .btn-report-paid:disabled { opacity: 0.6; }
+
+    .btn-cancel-report {
+        background: none;
+        border: none;
+        color: #64748b;
+        font-size: 0.78rem;
+        text-decoration: underline;
+        cursor: pointer;
+        padding: 4px;
+    }
+
+    .fee-report-card .hidden { display: none; }
+
+    .fee-contact-note {
+        color: #059669;
+        font-weight: bold;
+        font-size: 0.78rem;
+        line-height: 1.5;
+        margin: 0 0 14px;
     }
 
     .bank-info-box {
